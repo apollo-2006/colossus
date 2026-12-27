@@ -322,8 +322,9 @@ mesh load_mesh(const std::string& path, skeleton* skin, const std::string& node)
 void weld(mesh& m) {
     struct key_hash {
         size_t operator()(const vec3& p) const {
+            const vec3 q = {p.x + 0.0f, p.y + 0.0f, p.z + 0.0f};  // -0 to 0: they compare equal
             uint32_t b[3];
-            std::memcpy(b, &p, sizeof b);
+            std::memcpy(b, &q, sizeof b);
             return (b[0] * 73856093u) ^ (b[1] * 19349663u) ^ (b[2] * 83492791u);
         }
     };

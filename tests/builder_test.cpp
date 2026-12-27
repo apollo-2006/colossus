@@ -220,6 +220,13 @@ void test_weld() {
     weld(m);
     CHECK(m.positions.size() == 4);
     CHECK(m.triangle_count() == 2);
+
+    mesh mirrored;  // a triangle and its mirror image across x = 0: the seam's copies are at 0 and -0
+    mirrored.positions = {{0.0f, 0, 0}, {1, 0, 0}, {0.0f, 1, 0}, {-0.0f, 0, 0}, {-1, 0, 0}, {-0.0f, 1, 0}};
+    mirrored.indices = {0, 1, 2, 3, 5, 4};
+    weld(mirrored);
+    CHECK(mirrored.positions.size() == 4);
+    CHECK(mirrored.triangle_count() == 2);
 }
 
 // an empty model trims to itself, with no errors to search.
