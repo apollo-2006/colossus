@@ -8,6 +8,7 @@
 #include "lod_check.hpp"
 #include "mesh.hpp"
 #include "paged_file.hpp"
+#include "parse.hpp"
 #include "simplify.hpp"
 #include "texture_file.hpp"
 #include "gltf.hpp"
@@ -881,7 +882,27 @@ void test_foliage_coverage() {
     CHECK(groups > 100 && short_of == 0);
 }
 
+// command line numbers parse whole or throw.
+void test_parse_number() {
+    std::printf("command line numbers\n");
+    auto rejects = [](auto type, const char* text) {
+        try {
+            parse_number<decltype(type)>("--n", text);
+        } catch (const std::runtime_error&) {
+            return true;
+        }
+        return false;
+    };
+    CHECK(parse_number<int>("--n", "30") == 30 && parse_number<int>("--n", "-2") == -2);
+    CHECK(parse_number<size_t>("--n", "4000000") == 4000000);
+    CHECK(parse_number<float>("--n", "0.01") == 0.01f && parse_number<float>("--n", "1e-3") == 1e-3f);
+    for (const char* text : {"", "abc", "500k", "4 ", "1.5", "99999999999999999999"}) CHECK(rejects(int{}, text));
+    CHECK(rejects(unsigned{}, "-1") && rejects(size_t{}, "-1"));
+    for (const char* text : {"", "abc", "1.5x", "nan", "inf"}) CHECK(rejects(float{}, text));
+}
+
 int main() {
+    test_parse_number();
     test_texture_formats();
     test_foliage_coverage();
     test_materials();

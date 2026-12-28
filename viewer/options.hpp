@@ -2,6 +2,7 @@
 // the viewer's command line.
 #include "gpu_types.hpp"
 #include "math.hpp"
+#include "parse.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -60,18 +61,19 @@ options parse(int argc, char** argv) {
             if (i + 1 >= argc) throw std::runtime_error(a + " needs a value");
             return argv[++i];
         };
+        auto number = [&](auto type) { return parse_number<decltype(type)>(a, next()); };
         if (a == "--model") o.models.push_back(next());
-        else if (a == "--grid") o.grid = std::stoi(next());
-        else if (a == "--spacing") o.spacing = std::stof(next());
-        else if (a == "--width") o.width = std::stoi(next());
-        else if (a == "--height") o.height = std::stoi(next());
+        else if (a == "--grid") o.grid = number(int{});
+        else if (a == "--spacing") o.spacing = number(float{});
+        else if (a == "--width") o.width = number(int{});
+        else if (a == "--height") o.height = number(int{});
         else if (a == "--headless") o.headless = true;
-        else if (a == "--frames") o.frames = std::stoi(next());
+        else if (a == "--frames") o.frames = number(int{});
         else if (a == "--screenshot") o.screenshot = next();
         else if (a == "--record") o.record = next();
         else if (a == "--path") o.path = next();
-        else if (a == "--threshold") o.threshold = std::stof(next());
-        else if (a == "--mode") o.mode = std::min<uint32_t>(std::stoul(next()), mode_count - 1);
+        else if (a == "--threshold") o.threshold = number(float{});
+        else if (a == "--mode") o.mode = std::min<uint32_t>(number(uint32_t{}), mode_count - 1);
         else if (a == "--validate") o.validate = true;
         else if (a == "--no-vsync") o.vsync = false;
         else if (a == "--wireframe") o.wireframe = true;
@@ -84,7 +86,7 @@ options parse(int argc, char** argv) {
             if (kind != "rt" && kind != "vsm") throw std::runtime_error("--shadows takes rt or vsm");
             o.vsm = kind == "vsm";
         } else if (a == "--vsm-pages") {
-            o.vsm_side = static_cast<uint32_t>(std::stoul(next()));
+            o.vsm_side = number(uint32_t{});
             // the evictable list holds half a slot count each of stale and recent pages.
             if (o.vsm_side == 0 || o.vsm_side * o.vsm_side > vsm_slots / 2) throw std::runtime_error("--vsm-pages takes 1 to 84");
         }
@@ -107,24 +109,25 @@ options parse(int argc, char** argv) {
             o.mixed_materials = m != "plain";
             if (it != std::end(names) && m != "plain") o.material = int(it - std::begin(names));
         }
-        else if (a == "--moving") o.moving = std::stof(next());
-        else if (a == "--deforming") o.deforming = std::stof(next());
+        else if (a == "--moving") o.moving = number(float{});
+        else if (a == "--deforming") o.deforming = number(float{});
         else if (a == "--animation") o.animation = next();
         else if (a == "--scene") o.scene = next();
-        else if (a == "--pool-mb") o.pool_mb = std::clamp<uint64_t>(std::stoull(next()), 16, 4095);
-        else if (a == "--upload-mb") o.upload_mb = std::clamp<uint64_t>(std::stoull(next()), 1, 1024);
-        else if (a == "--warmup") o.warmup = std::stoi(next());
-        else if (a == "--fly") o.fly = std::stof(next());
+        else if (a == "--pool-mb") o.pool_mb = std::clamp<uint64_t>(number(uint64_t{}), 16, 4095);
+        else if (a == "--upload-mb") o.upload_mb = std::clamp<uint64_t>(number(uint64_t{}), 1, 1024);
+        else if (a == "--warmup") o.warmup = number(int{});
+        else if (a == "--fly") o.fly = number(float{});
         else if (a == "--sync-loads") o.loader_threads = 0;
-        else if (a == "--loader-threads") o.loader_threads = static_cast<unsigned>(std::stoul(next()));
+        else if (a == "--loader-threads") o.loader_threads = number(unsigned{});
         else if (a == "--cold") o.cold = true;
         else if (a == "--no-prefetch") o.prefetch = false;
         else if (a == "--no-merge-reads") o.merge_reads = false;
-        else if (a == "--sw-pixels") o.sw_pixels = std::clamp(std::stof(next()), 0.0f, 64.0f);  // sw_raster.comp's 32-bit math holds to 64
+        else if (a == "--sw-pixels") o.sw_pixels = std::clamp(number(float{}), 0.0f, 64.0f);  // sw_raster.comp's 32-bit math holds to 64
         else if (a == "--cull-only") o.cull_only = true;
         else if (a == "--camera") {
             float x, y, z, yaw, pitch;
-            if (std::sscanf(next().c_str(), "%f,%f,%f,%f,%f", &x, &y, &z, &yaw, &pitch) != 5)
+            char rest;
+            if (std::sscanf(next().c_str(), "%f,%f,%f,%f,%f%c", &x, &y, &z, &yaw, &pitch, &rest) != 5)
                 throw std::runtime_error("--camera wants x,y,z,yaw,pitch");
             o.eye = {x, y, z};
             o.yaw = yaw;

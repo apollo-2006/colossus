@@ -27,6 +27,7 @@
 #include "geometry_file.hpp"
 #include "lod_check.hpp"
 #include "paged_file.hpp"
+#include "parse.hpp"
 #include "skeleton.hpp"
 #include "texture_file.hpp"
 
@@ -45,21 +46,32 @@ int main(int argc, char** argv) {
     std::string in, out, texture, node;
     bool up_z = false, check = false;
     size_t max_triangles = 0;
-    int subdivisions = 0;
+    unsigned subdivisions = 0;
     bool keep_scale = false;
     float normal_weight = 0;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--up-z")) up_z = true;
-        else if (!std::strcmp(argv[i], "--max-triangles") && i + 1 < argc) max_triangles = std::strtoull(argv[++i], nullptr, 10);
-        else if (!std::strcmp(argv[i], "--check")) check = true;
-        else if (!std::strcmp(argv[i], "--texture") && i + 1 < argc) texture = argv[++i];
-        else if (!std::strcmp(argv[i], "--subdivide") && i + 1 < argc) subdivisions = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--node") && i + 1 < argc) node = argv[++i];
-        else if (!std::strcmp(argv[i], "--keep-scale")) keep_scale = true;
-        else if (!std::strcmp(argv[i], "--normal-weight") && i + 1 < argc) normal_weight = std::stof(argv[++i]);
-        else if (in.empty()) in = argv[i];
-        else if (out.empty()) out = argv[i];
-        else { std::fprintf(stderr, "unexpected argument %s\n", argv[i]); return 2; }
+    try {
+        for (int i = 1; i < argc; ++i) {
+            const std::string a = argv[i];
+            auto next = [&]() -> std::string {
+                if (i + 1 >= argc) throw std::runtime_error(a + " needs a value");
+                return argv[++i];
+            };
+            if (a == "--up-z") up_z = true;
+            else if (a == "--max-triangles") max_triangles = parse_number<size_t>(a, next());
+            else if (a == "--check") check = true;
+            else if (a == "--texture") texture = next();
+            else if (a == "--subdivide") subdivisions = parse_number<unsigned>(a, next());
+            else if (a == "--node") node = next();
+            else if (a == "--keep-scale") keep_scale = true;
+            else if (a == "--normal-weight") normal_weight = parse_number<float>(a, next());
+            else if (a.starts_with("--")) throw std::runtime_error("unknown option " + a);
+            else if (in.empty()) in = a;
+            else if (out.empty()) out = a;
+            else throw std::runtime_error("unexpected argument " + a);
+        }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 2;
     }
     if (in.empty() || out.empty()) {
         std::fprintf(stderr, "usage: colossus_build IN.(ply|obj) OUT.cgeo [--up-z] [--check] [--max-triangles N] [--texture T.ppm] [--subdivide N] [--node NAME] [--keep-scale] [--normal-weight W]\n");
@@ -75,8 +87,8 @@ int main(int argc, char** argv) {
         if (m.textured() && !texture.empty()) m.materials[0].texture = texture;
         weld(m);
         if (m.triangle_count() == 0) throw std::runtime_error(in + ": no triangles");
-        for (int k = 0; k < subdivisions; ++k) subdivide(m);
-        if (subdivisions) std::printf("subdivided %d times: %zu triangles (%.1fs)\n", subdivisions, m.triangle_count(), since());
+        for (unsigned k = 0; k < subdivisions; ++k) subdivide(m);
+        if (subdivisions) std::printf("subdivided %u times: %zu triangles (%.1fs)\n", subdivisions, m.triangle_count(), since());
         skin.place = normalize_placement(m, up_z, keep_scale);
         std::printf("welded: %zu vertices, %zu triangles (%.1fs)\n", m.positions.size(), m.triangle_count(), since());
         // skinned: every animation at 16 times, and the rest pose, for measuring errors posed.
